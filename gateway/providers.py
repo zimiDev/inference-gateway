@@ -1,6 +1,6 @@
 """Offline contract-test provider and a configured OpenAI-compatible HTTP adapter."""
 import json
-from urllib.error import HTTPError, URLError
+from urllib.error import URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 from .core import GatewayError
@@ -43,5 +43,11 @@ class HTTPProvider:
             return value
         except GatewayError:
             raise
-        except (HTTPError, URLError, TimeoutError, ValueError, KeyError, IndexError, TypeError):
+        except TimeoutError:
+            raise GatewayError(504, "provider_timeout") from None
+        except URLError as error:
+            if isinstance(error.reason, TimeoutError):
+                raise GatewayError(504, "provider_timeout") from None
+            raise GatewayError(502, "provider_error") from None
+        except (ValueError, KeyError, IndexError, TypeError):
             raise GatewayError(502, "provider_error") from None
