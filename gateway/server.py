@@ -32,6 +32,7 @@ def validate(data, allowed_model):
 
 class BoundedHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
+    request_queue_size = 64
     def __init__(self, address, handler, *, limit=32):
         self._connections = BoundedSemaphore(limit)
         super().__init__(address, handler)
@@ -86,21 +87,34 @@ def make_handler(gateway, model, token="", mode="offline"):
                     raise GatewayError(401, "unauthorized")
                 if self.headers.get("Transfer-Encoding") or self.headers.get_content_type() != "application/json":
                     raise GatewayError(400, "invalid_content_type_or_framing")
+                lengths = self.headers.get_all("Content-Length", [])
+                if len(lengths) != 1 or not lengths[0].isascii() or not lengths[0].isdigit():
+                    raise GatewayError(400, "invalid_length")
                 try:
-                    size = int(self.headers.get("Content-Length", "-1"))
+                    size = int(lengths[0])
                 except ValueError:
                     raise GatewayError(400, "invalid_length") from None
                 if size < 1 or size > MAX_BODY:
                     raise GatewayError(413 if size > MAX_BODY else 400, "invalid_length")
                 try:
-                    data = json.loads(self.rfile.read(size))
+                    raw = self.rfile.read(size)
+                    if len(raw) != size:
+                        raise GatewayError(400, "incomplete_body")
+                    data = json.loads(raw)
+                except TimeoutError:
+                    raise GatewayError(408, "request_timeout") from None
                 except (ValueError, UnicodeDecodeError):
                     raise GatewayError(400, "invalid_json") from None
                 result = gateway.infer(*validate(data, model))
                 self.respond(200, {"id": rid, "object": "chat.completion", "created": int(time.time()), "model": result.model,
                              "choices": [{"index": 0, "message": {"role": "assistant", "content": result.text}, "finish_reason": "stop"}]}, rid)
             except GatewayError as error:
-                self.respond(error.status, {"error": {"code": error.code}}, rid)
+                try:
+                    self.respond(error.status, {"error": {"code": error.code}}, rid)
+                except (BrokenPipeError, ConnectionResetError, TimeoutError):
+                    pass
+            except (BrokenPipeError, ConnectionResetError, TimeoutError):
+                pass
     return Handler
 
 

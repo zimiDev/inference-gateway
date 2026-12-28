@@ -1,4 +1,5 @@
 import json
+import socket
 import threading
 import time
 import unittest
@@ -46,6 +47,53 @@ class SchedulerTest(unittest.TestCase):
             p.release.set()
             g.close()
         self.assertEqual(g.metrics()["in_flight"], 0)
+    def test_queue_consumes_deadline(self):
+        class Queued:
+            def __init__(self):
+                self.first_started = threading.Event()
+                self.release = threading.Event()
+                self.remaining = []
+            def complete(self, messages, model, max_tokens, timeout):
+                self.remaining.append(timeout)
+                if len(self.remaining) == 1:
+                    self.first_started.set()
+                    self.release.wait(1)
+                return "ok"
+        p = Queued()
+        g = Gateway(p, workers=1, queue_size=1, timeout=.5)
+        first = threading.Thread(target=g.infer, args=(MESSAGES, "m", 1))
+        second = threading.Thread(target=g.infer, args=(MESSAGES, "m", 1))
+        try:
+            first.start()
+            self.assertTrue(p.first_started.wait(.5))
+            second.start()
+            deadline = time.monotonic() + .2
+            while g.metrics()["accepted"] < 2 and time.monotonic() < deadline:
+                time.sleep(.002)
+            self.assertEqual(g.metrics()["accepted"], 2)
+            time.sleep(.06)
+            p.release.set()
+            first.join(1); second.join(1)
+            self.assertEqual(len(p.remaining), 2)
+            self.assertLess(p.remaining[1], p.remaining[0] - .04)
+            self.assertEqual(g.metrics()["completed"], 2)
+        finally:
+            p.release.set(); first.join(1); second.join(1); g.close()
+
+    def test_provider_timeout_is_counted(self):
+        class TimeoutProvider:
+            def complete(self, *_):
+                raise GatewayError(504, "provider_timeout")
+        g = Gateway(TimeoutProvider())
+        try:
+            with self.assertRaises(GatewayError) as cm:
+                g.infer(MESSAGES, "m", 1)
+            self.assertEqual(cm.exception.status, 504)
+            self.assertEqual(g.metrics()["timed_out"], 1)
+            self.assertEqual(g.metrics()["failed"], 0)
+        finally:
+            g.close()
+
     def test_error_is_sanitized(self):
         class Broken:
             def complete(self, *_): raise RuntimeError("secret")
@@ -87,6 +135,16 @@ class HttpTest(unittest.TestCase):
     def test_http_adapter_against_loopback(self):
         p = HTTPProvider(self.url + "/v1/chat/completions", "test")
         self.assertEqual(p.complete(MESSAGES, "m", 100, 2), "Offline fixture: hello")
+    def test_duplicate_content_length_rejected(self):
+        raw = (b"POST /v1/chat/completions HTTP/1.1\r\nHost: localhost\r\n"
+               b"Authorization: Bearer test\r\nContent-Type: application/json\r\n"
+               b"Content-Length: 2\r\nContent-Length: 3\r\n\r\n{}")
+        with socket.create_connection(("127.0.0.1", self.s.server_port), timeout=2) as s:
+            s.sendall(raw)
+            response = s.recv(4096)
+        self.assertIn(b"400", response.split(b"\r\n", 1)[0])
+        self.assertEqual(self.g.metrics()["accepted"], 0)
+
     def test_no_insecure_remote_key(self):
         with self.assertRaises(ValueError): HTTPProvider("http://example.invalid/v1/chat/completions","secret")
 

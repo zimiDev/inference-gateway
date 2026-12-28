@@ -1,5 +1,7 @@
 # Inference Gateway
 
+[![Tests](https://github.com/zimiDev/inference-gateway/actions/workflows/tests.yml/badge.svg)](https://github.com/zimiDev/inference-gateway/actions/workflows/tests.yml)
+
 A small, inspectable Python inference infrastructure project: bounded concurrency, per-request deadlines, provider abstraction, request validation and latency metrics, using only the standard library.
 
 **Scope:** local development and engineering demonstration. The default offline echo provider is a deterministic test fixture, not an AI model. The OpenAI-compatible HTTP adapter is tested against a local HTTP fixture; live providers and production load have not been validated. The gateway is bound to loopback, not intended to be exposed directly to the internet.
@@ -46,8 +48,30 @@ python -m unittest discover -s tests -v
 
 Exercises concurrency/backpressure, timeout behavior, validation, sanitized errors, local HTTP authentication, adapter contract, and metrics. The HTTP tests use loopback; no provider key, GPU or cloud billing.
 
+## Reproducible local HTTP benchmark
+
+Run from the repository root:
+
+```bash
+python -m scripts.benchmark --requests 300 --clients 4 --workers 4 --queue 8
+python -m scripts.benchmark --requests 300 --clients 16 --workers 2 --queue 2 --delay-ms 40
+```
+
+The first case measures an uncongested synthetic fixture; the second measures overload and rejection. Output includes status counts, successful throughput, client-observed p50/p95 and gateway metrics. This is loopback HTTP with a deterministic delay, **not** LLM inference throughput or production capacity.
+
+### Measured local example (2026-12-28)
+
+One local run, 300 requests each; deterministic delay fixture, not a hardware-independent performance guarantee.
+
+| Scenario | HTTP 200 | HTTP 429 | Transport failures | Successful req/s | Successful client p95 |
+|---|---:|---:|---:|---:|---:|
+| 4 clients, 4 workers, 8 queue, 10 ms fixture | 300 | 0 | 0 | 331.94 | 14.262 ms |
+| 16 clients, 2 workers, 2 queue, 40 ms fixture | 24 | 276 | 0 | 44.90 | 141.829 ms |
+
+A rejected request is not successful throughput. Repeat on your own hardware; compare only runs with matching settings.
+
 ## Next steps
 
-Real-provider compatibility matrix, independent sustained-load benchmarks, Prometheus exposition, OpenTelemetry, model routing, and an authenticated production deployment behind a hardened reverse proxy. Results are not claimed before measurement.
+Real-provider compatibility matrix, independent production-scale load benchmarks, Prometheus exposition, OpenTelemetry, model routing, and an authenticated production deployment behind a hardened reverse proxy. Results are not claimed before measurement.
 
 Maintained by [Azimjon Yusupov](https://github.com/zimiDev).

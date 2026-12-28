@@ -8,6 +8,7 @@ permissions:
 jobs:
   tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     strategy:
       matrix:
         python: ['3.11', '3.12']
@@ -17,3 +18,5 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m unittest discover -s tests -v
+      - name: Local HTTP benchmark smoke
+        run: python -m scripts.benchmark --requests 50 --clients 2 --workers 2 --queue 2
