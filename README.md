@@ -70,6 +70,20 @@ One local run, 300 requests each; deterministic delay fixture, not a hardware-in
 
 A rejected request is not successful throughput. Repeat on your own hardware; compare only runs with matching settings.
 
+## Optional real local model integration
+
+`python -m scripts.real_model_smoke` starts two loopback HTTP servers: one serves the pretrained [HuggingFaceTB/SmolLM2-135M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct) model (Apache 2.0, revision `12fd25f`), the other runs the gateway HTTP adapter. It requests two nonempty generated completions using synthetic prompts, and verifies the response model and both gateway counters. No remote inference service or API key is used.
+
+Install the optional CPU dependencies with:
+
+```bash
+python -m pip install 'torch==2.6.0' --index-url https://download.pytorch.org/whl/cpu
+python -m pip install 'transformers==4.48.3' 'safetensors>=0.5,<1'
+python -m scripts.real_model_smoke
+```
+
+The workflow downloads public model weights (not included in this repository) and uses safetensors with remote code disabled. This is a transport/real-generation smoke test, not a quality benchmark or production-provider certification. Check [the integration workflow](https://github.com/zimiDev/inference-gateway/actions/workflows/real-model.yml) for run evidence.
+
 ## Next steps
 
 Real-provider compatibility matrix, independent production-scale load benchmarks, Prometheus exposition, OpenTelemetry, model routing, and an authenticated production deployment behind a hardened reverse proxy. Results are not claimed before measurement.
