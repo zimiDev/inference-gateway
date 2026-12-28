@@ -45,24 +45,31 @@ class Gateway:
         self._inc("accepted")
         self._inc("in_flight")
         start = time.monotonic()
+        deadline = start + self.timeout
+
+        def invoke():
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise GatewayError(504, "provider_timeout")
+            return self.provider.complete(messages, model, max_tokens, remaining)
         def release(_):
             self._inc("in_flight", -1)
             self._slots.release()
         try:
-            future = self._pool.submit(self.provider.complete, messages, model, max_tokens, self.timeout)
+            future = self._pool.submit(invoke)
         except RuntimeError:
             release(None)
             self._inc("failed")
             raise GatewayError(503, "gateway_closed") from None
         future.add_done_callback(release)
         try:
-            text = future.result(timeout=self.timeout)
+            text = future.result(timeout=max(0, deadline - time.monotonic()))
         except FutureTimeout:
             future.cancel()
             self._inc("timed_out")
             raise GatewayError(504, "provider_timeout") from None
-        except GatewayError:
-            self._inc("failed")
+        except GatewayError as error:
+            self._inc("timed_out" if error.status == 504 else "failed")
             raise
         except Exception:
             self._inc("failed")
