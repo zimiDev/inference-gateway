@@ -1,0 +1,92 @@
+{
+  "scope": "synthetic loopback HTTP; fresh gateway per scenario; not a production or LLM benchmark",
+  "python": "3.12.16",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "cases": [
+    {
+      "scenario": "normal",
+      "mode": "synthetic-local-http",
+      "requests": 600,
+      "clients": 4,
+      "workers": 4,
+      "queue": 12,
+      "fixture_delay_ms": 10,
+      "status_counts": {
+        "200": 600
+      },
+      "elapsed_s": 2.793,
+      "requests_per_second": 214.79,
+      "successful_requests_per_second": 214.79,
+      "successful_client_p50_ms": 16.192,
+      "successful_client_p95_ms": 33.343,
+      "gateway_metrics": {
+        "accepted": 600,
+        "completed": 600,
+        "failed": 0,
+        "overloaded": 0,
+        "timed_out": 0,
+        "in_flight": 0,
+        "latency_samples": 512,
+        "latency_p50_ms": 10.973,
+        "latency_p95_ms": 15.41
+      }
+    },
+    {
+      "scenario": "burst",
+      "mode": "synthetic-local-http",
+      "requests": 1000,
+      "clients": 24,
+      "workers": 4,
+      "queue": 4,
+      "fixture_delay_ms": 35,
+      "status_counts": {
+        "200": 339,
+        "429": 661
+      },
+      "elapsed_s": 3.432,
+      "requests_per_second": 291.4,
+      "successful_requests_per_second": 98.78,
+      "successful_client_p50_ms": 127.949,
+      "successful_client_p95_ms": 214.987,
+      "gateway_metrics": {
+        "accepted": 339,
+        "completed": 339,
+        "failed": 0,
+        "overloaded": 661,
+        "timed_out": 0,
+        "in_flight": 0,
+        "latency_samples": 339,
+        "latency_p50_ms": 71.316,
+        "latency_p95_ms": 90.402
+      }
+    },
+    {
+      "scenario": "repeat-normal",
+      "mode": "synthetic-local-http",
+      "requests": 300,
+      "clients": 2,
+      "workers": 2,
+      "queue": 8,
+      "fixture_delay_ms": 10,
+      "status_counts": {
+        "200": 300
+      },
+      "elapsed_s": 2.709,
+      "requests_per_second": 110.75,
+      "successful_requests_per_second": 110.75,
+      "successful_client_p50_ms": 15.824,
+      "successful_client_p95_ms": 27.82,
+      "gateway_metrics": {
+        "accepted": 300,
+        "completed": 300,
+        "failed": 0,
+        "overloaded": 0,
+        "timed_out": 0,
+        "in_flight": 0,
+        "latency_samples": 300,
+        "latency_p50_ms": 10.988,
+        "latency_p95_ms": 15.069
+      }
+    }
+  ]
+}

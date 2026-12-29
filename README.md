@@ -70,6 +70,12 @@ One local run, 300 requests each; deterministic delay fixture, not a hardware-in
 
 A rejected request is not successful throughput. Repeat on your own hardware; compare only runs with matching settings.
 
+### Bounded load matrix (2026-12-29)
+
+[![Load matrix](https://github.com/zimiDev/inference-gateway/actions/workflows/load-matrix.yml/badge.svg)](https://github.com/zimiDev/inference-gateway/actions/workflows/load-matrix.yml)
+
+Run `python -m scripts.load_matrix --output load-matrix.json`. It checks 1,900 requests across three fresh gateway instances: normal load, bounded overload and repeat normal load. In the [recorded local run](docs/load-matrix-2026-12-29.json), both normal runs returned 900/900 HTTP 200; the 1,000-request burst returned 339 HTTP 200 and 661 HTTP 429, with zero transport failures. CI uploads a new JSON result for each run. This is a repeatable synthetic loopback test, not same-instance recovery, real model throughput, or production capacity certification.
+
 ## Optional real local model integration
 
 `python -m scripts.real_model_smoke` starts two loopback HTTP servers: one serves the pretrained [HuggingFaceTB/SmolLM2-135M-Instruct](https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct) model (Apache 2.0, revision `12fd25f`), the other runs the gateway HTTP adapter. It requests two nonempty generated completions using synthetic prompts, and verifies the response model and both gateway counters. No remote inference service or API key is used.

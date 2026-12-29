@@ -1,0 +1,24 @@
+name: Bounded HTTP load matrix
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Test 1,900 local HTTP requests with deterministic synthetic provider
+        run: python -m scripts.load_matrix --output load-matrix.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: load-matrix
+          path: load-matrix.json
+          retention-days: 14
